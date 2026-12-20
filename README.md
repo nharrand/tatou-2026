@@ -1,58 +1,105 @@
-# tatou
-A web platform for pdf watermarking. This project is intended for pedagogical use, and contain security vulnerabilities. Do not deploy on an open network.
+# Tatou (Group 18 fork)
 
-## Instructions
+A web platform for PDF watermarking, used in the SOFTSEC VT 2026 group project. It started from
+`nharrand/tatou-2026`, which is meant for teaching and contains security vulnerabilities on purpose.
+This fork fixes many of them, but do not deploy it on an open network.
 
-The following instructions are meant for a bash terminal on a Linux machine. If you are using something else, you will need to adapt them.
+Everything is documented in `docs/`:
 
-To clone the repo, you can simply run:
+| File | What it covers |
+|---|---|
+| `docs/deploy-instructions.md` | Deployment and verification on the VM |
+| `docs/journal.md` | Incidents, changes, offensive operations, flag log |
+| `docs/spec-to-test-mapping.md` | Which tests cover which API routes and requirements |
+| `docs/mutation-testing-report.md` | Mutation testing of the `rmc` method |
+| `docs/coverage-report.txt` | Coverage report and notes on its limits |
+| `server/API.md` | API specification |
+
+## Get the code
 
 ```bash
-git clone https://github.com/nharrand/tatou-2026.git
+git clone https://github.com/zhenshaoshen/tatou-2026.git
+cd tatou-2026
 ```
 
-Note that you should probably fork the repo and clone your own repo.
+The end of each phase is tagged `phase-0`, `phase-i` and `phase-ii`.
 
-
-### Run python unit tests
+## Unit tests
 
 ```bash
-cd tatou/server
-
-# Create a python virtual environement
+cd server
 python3 -m venv .venv
-
-# Activate your virtual environement
 . .venv/bin/activate
-
-# Install the necessary dependencies
 python -m pip install -e ".[dev]"
-
-# Run the unit tests
 python -m pytest
 ```
 
-### Deploy
+`test/test_ownership_integration.py` needs a running instance and is skipped without one.
+Set `TATOU_REQUIRE_INTEGRATION=1` to make it fail instead of skip.
 
-From the root of the directory:
+## Deploy
+
+From the root of the repository:
 
 ```bash
-# Create a file to set environement variables like passwords.
-cp sample.env .env
-
-# Edit .env and pick the passwords you want
-
-# Rebuild the docker image and deploy the containers
+cp sample.env .env          # then edit .env, see docs/deploy-instructions.md
 docker compose up --build -d
-
-# Monitor logs in realtime 
 docker compose logs -f
-
-# Test if the API is up
-http -v :5000/healthz
-
-# Open your browser at 127.0.0.1:5000 to check if the website is up.
+curl -s localhost:5000/healthz
 ```
 
+The server needs the RMAP keys (`keys/`) and the assigned PDF (`confidential/`). Neither is committed.
+`docs/deploy-instructions.md` lists every file and variable and has a troubleshooting table.
 
+## API tests (against a running server)
 
+These scripts talk to the live server, so coverage does not see them:
+
+```bash
+docker compose cp scripts/rmap_e2e.py server:/app/rmap_e2e.py
+docker compose exec server python /app/rmap_e2e.py --base-url http://localhost:5000 \
+  --identity Group_18 --client-private-key /app/keys/server_priv.asc \
+  --server-public-key /app/keys/server_pub.asc          # full RMAP handshake, expect PASS
+
+docker compose cp scripts/rmap_negative.py server:/app/rmap_negative.py
+docker compose exec server python /app/rmap_negative.py 2>&1 | grep -E "PASS|FAIL"
+```
+
+## Coverage
+
+The recorded coverage result was produced with Python 3.13.5 in the
+virtual environment under `server/.venv`, not inside Docker. To reproduce
+the run from the repository root:
+
+```bash
+cd server
+. .venv/bin/activate
+python -m pytest --cov=src --cov-branch 2>&1 | tee ../artifacts/kaleemullahmalik/coverage-testing/coverage-python-3.13.5.txt
+```
+
+The recorded summary is in `docs/coverage-report.txt`; the raw output is in
+`artifacts/kaleemullahmalik/coverage-testing/coverage-python-3.13.5.txt`.
+The separate Python 3.12.15 result is preserved in
+`docs/coverage-report-python-3.12.15.txt`.
+
+## Mutation testing
+
+The recorded campaign (`artifacts/kaleemullahmalik/mutation-testing/`) was run in a Python 3.13 virtual environment in `server/`, not in the 3.12 coverage container. From the repository root:
+
+```bash
+cd server
+python3 -m venv .venv && . .venv/bin/activate
+pip install -q -e ".[dev]" mutmut
+rm -rf mutants .mutmut-cache
+mutmut run
+mutmut results            # recorded: 258 mutants, 227 killed, 31 survived
+python -m pytest test/test_redundant_multi_channel.py -q   # 28 tests
+```
+
+The configuration is in `server/setup.cfg` (target `src/redundant_multi_channel.py`).
+The summary is in `docs/mutation-testing-report.md`; the survivor-by-survivor analysis is in `artifacts/kaleemullahmalik/mutation-testing/surviving-mutants-analysis.md`.
+
+## Tools
+
+- `scripts/rmap_collect.py`: runs the RMAP handshake against other groups' servers and saves the PDFs they return.
+- `scripts/dewatermark.py`: rebuilds a PDF from its rendered pages and checks the result for leftover traces.

@@ -17,6 +17,7 @@
 - [get-version](#get-version) — **GET** `/api/get-version/<link>`
 - [get-watermarking_methods](#get-watermarking-methods) — **GET** `/api/get-watermarking-methods`
 - [healthz](#healthz) — **GET** `/healthz`
+- [identify-document](#identify-document) — **POST** `/api/identify-document/<int:document_id>`
 - [list-all-versions](#list-all-versions) — **GET** `/api/list-all-versions`
 - [list-documents](#list-documents) — **GET** `/api/list-documents`
 - [list-versions](#list-versions)
@@ -450,6 +451,8 @@ should decrypt to:
  * The server SHOULD only respond to known identities.
  * All submitted group public keys MUST constitute valid identities.
  * The payload is a gpg encrypted JSON presented as ASCII armored base64, without any GPG headers.
+ * Every client-side failure (missing or malformed payload, unknown identity) returns HTTP 400 with `{"error": "invalid request"}`, so the response does not reveal which identities are known.
+ * The library keeps one pending session per identity. A second message 1 from the same identity replaces the first, and the first handshake's message 2 is then rejected with 400.
  
   ## rmap-get-link
  
@@ -491,5 +494,66 @@ should decrypt to:
 }
 ```
 
+## identify-document
+
+**Path**
+
+`POST /api/identify-document/<int:document_id>`
+
+**Description**
+
+This endpoint identifies watermarked versions of an original document by extracting the secret from an uploaded PDF and comparing it with the stored versions of that document.
+
+**Parameters**
+
+Content-Type: `multipart/form-data`
+
+- `document_id`: Integer ID of the original document, provided in the URL.
+- `file`: The uploaded PDF to identify.
+- `method`: The watermarking method used to create the watermarked version.
+- `key`: The key used to create the watermark.
+- `position`: Optional string, as in the read-watermark endpoint.
+
+**Return**
+
+HTTP 200:
+
+```json
+{
+    "documentid": <int>,
+    "method": <string>,
+    "secret": <string>,
+    "matches": [
+        {
+            "versionid": <int>,
+            "intended_for": <string>
+        }
+    ]
+}
+```
+
+If the watermark is successfully extracted but no matching version exists, `matches` is an empty array.
+
+Error response (HTTP 4xx or 5xx):
+
+```json
+{
+    "error": <string>
+}
+```
+
+An unknown watermarking method returns HTTP 405.
+
+**Specification**
+
+* **SR-01:** The endpoint MUST require a valid authentication token and reject unauthenticated requests with HTTP 401.
+* **SR-02:** The endpoint MUST allow only the owner of the specified original document to identify its versions and return HTTP 404 for inaccessible or nonexistent documents.
+* **SR-03:** The endpoint MUST validate the uploaded PDF content and required multipart form parameters before attempting watermark extraction.
+* **SR-04:** The endpoint MUST handle unknown watermarking methods and watermark extraction failures with appropriate JSON error responses without exposing internal exception details.
+* **SR-05:** The endpoint MUST return only versions belonging to the specified original document whose stored method and secret exactly match the requested method and extracted secret.
+
 **Specification**
  * `get-version/<result>` SHOULD point to a watermarked version of a PDF specific to the group authenticated by the public key of the client.
+ * The link MUST NOT be returned unless the watermarked copy has been created and recorded in the database.
+ * A session is single use: a replayed message 2 is rejected with HTTP 400 before any watermarking happens.
+ * A message 2 that does not match a pending session, and any malformed payload, returns HTTP 400 with `{"error": "invalid request"}`.

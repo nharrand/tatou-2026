@@ -1,0 +1,15 @@
+Instructor test bench, Group_18 (read from the bench API of the Group 36 bench server).
+Final table read 2026-10-15 13:17 (VM local time). Scenarios marked 'rerun' were run again on or after 2026-10-14
+against the deployed server. Mr_Important was not rerun on purpose, so the flag 3 document stays untouched.
+
+scenario                   status  checks   last run  
+AllMethodsLifecycle        passed  118/118    2026-10-14  rerun
+GetDocumentCheck           passed  16/16     2026-10-14  rerun
+HealthCheck                passed  3/3      2026-10-14  rerun
+LocalDataConsistent        passed  91/91     2026-10-14  rerun
+Mr_Important               passed  12/12     2026-10-04  earlier run, not rerun
+NewUserIsEmpty             passed  14/14     2026-10-14  rerun
+RealignLocalData           passed  26/26     2026-10-14  rerun
+RmapHandshake              passed  19/19     2026-10-11  earlier run, not rerun
+WatermarkLifecycle         passed  41/41     2026-10-14  rerun
+WatermarkingMethodCount    passed  7/7      2026-10-14  rerun

@@ -1,0 +1,36 @@
+Tatou test coverage report
+==========================
+
+Latest recorded run
+-------------------
+Environment: Python 3.13.5
+Tests passed: 121
+Tests skipped: 3
+Warnings: 41
+Total statements: 1,240
+Statements missed: 539
+Total statement coverage: 55%
+
+Module coverage
+---------------
+Module                              Stmts  Miss  Branch  BrPart  Cover
+src/add_after_eof.py                  70    13      18       9    75%
+src/geometric_text_watermark.py      179    27      48      15    81%
+src/object_stream_secret.py           75     0      14       0   100%
+src/redundant_multi_channel.py       106     0      36       0   100%
+src/server.py                       562   313     100       8    42%
+src/watermarking_cli.py              126   126      26       0     0%
+src/watermarking_method.py             41     8       8       2    76%
+src/watermarking_utils.py              81    52      10       1    33%
+TOTAL                              1,240   539     260      35    55%
+
+Limitations
+-----------
+Overall statement coverage remains 55%, so coverage is not comprehensive.
+server.py has 42% coverage, watermarking_utils.py has 33%, and
+watermarking_cli.py has 0% in this run. Coverage measures executed code,
+not whether every behavior is correct or secure. Mutation testing and
+separate integration checks provide complementary evidence.
+
+Latest run summary:
+121 passed, 3 skipped, 41 warnings in 2.76 seconds.

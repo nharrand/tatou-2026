@@ -205,3 +205,25 @@ cython_debug/
 marimo/_static/
 marimo/_lsp/
 __marimo__/
+
+
+# RMAP keys — never commit private keys or the client key directory
+keys/
+*.asc
+
+confidential/
+.env.save*
+server/mutants/
+.mutmut-cache
+server/.mutmut-cache
+server/htmlcov/
+server/.coverage
+collected/
+dewatermarked/
+preview_*.png
+server/SS-Testing-watermarked.pdf
+server/test-watermark.pdf
+server/watermarked-test.pdf
+tatou/
+/flag
+server/flag

@@ -1,0 +1,8 @@
+Date: 2026-10-11T23:32:43+02:00
+Commit: d00a2e726f70fa09dda146d5c1574e16cf513ec2
+Python:
+Python 3.13.5
+mutmut:
+Name: mutmut
+Version: 3.8.0
+Note: tool versions re-captured at this commit; the recorded mutation results (258 mutants, 227 killed, 31 survived) were produced at 5ae9dd5.
