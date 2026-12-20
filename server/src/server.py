@@ -1085,6 +1085,124 @@ def create_app():
             "position": position
         }), 201
 
+
+    # POST /api/identify-document/<int:document_id>
+    @app.post("/api/identify-document/<int:document_id>")
+    @require_auth
+    def identify_document(document_id: int):
+        import fitz
+        from werkzeug.exceptions import RequestEntityTooLarge
+
+        # Validate multipart input.
+        try:
+            uploaded_file = request.files.get("file")
+            method = request.form.get("method")
+            key = request.form.get("key")
+
+            if uploaded_file is None or not method or key is None:
+                return jsonify({
+                    "error": "file, method and key are required"
+                }), 400
+
+            if method not in WMUtils.METHODS:
+                return jsonify({
+                    "error": "Unknown watermarking method"
+                }), 405
+
+            pdf_bytes = uploaded_file.read()
+
+        except RequestEntityTooLarge:
+            return jsonify({
+                "error": "Request too large"
+            }), 413
+
+        # Validate PDF content.
+        if not pdf_bytes.startswith(b"%PDF-"):
+            return jsonify({
+                "error": "Invalid PDF file"
+            }), 400
+
+        # Check ownership of the original document.
+        uid = int(g.user["id"])
+
+        try:
+            with get_engine().connect() as conn:
+                row = conn.execute(
+                    text("""
+                        SELECT id
+                        FROM Documents
+                        WHERE id = :id AND ownerid = :uid
+                        LIMIT 1
+                    """),
+                    {"id": document_id, "uid": uid},
+                ).first()
+
+        except Exception:
+            return jsonify({"error": "database error"}), 503
+
+        if not row:
+            return jsonify({"error": "document not found"}), 404
+
+        # Parse the PDF and extract the watermark.
+        try:
+            with fitz.open(stream=pdf_bytes, filetype="pdf") as pdf:
+                if pdf.page_count == 0 or pdf.needs_pass:
+                    return jsonify({
+                        "error": "Invalid or encrypted PDF file"
+                    }), 400
+
+            secret = WMUtils.read_watermark(
+                method=method,
+                pdf=pdf_bytes,
+                key=key
+            )
+
+        except Exception:
+            return jsonify({
+                "error": "Unable to read watermark"
+            }), 400
+
+        # Find all exact matches within the original document.
+        try:
+            with get_engine().connect() as conn:
+                rows = conn.execute(
+                    text("""
+                        SELECT v.id, v.intended_for
+                        FROM Versions v
+                        JOIN Documents d ON d.id = v.documentid
+                        WHERE v.documentid = :id
+                          AND d.ownerid = :uid
+                          AND BINARY v.method = BINARY :method
+                          AND BINARY v.secret = BINARY :secret
+                        ORDER BY v.id
+                    """),
+                    {
+                        "id": document_id,
+                        "uid": uid,
+                        "method": method,
+                        "secret": secret
+                    },
+                ).fetchall()
+
+        except Exception:
+            return jsonify({"error": "database error"}), 503
+
+        matches = [
+            {
+                "versionid": int(row.id),
+                "intended_for": row.intended_for or ""
+            }
+            for row in rows
+        ]
+
+        return jsonify({
+            "documentid": document_id,
+            "method": method,
+            "secret": secret,
+            "matches": matches
+        }), 200
+
+
     # ------------------------------------------------------------------
     # RMAP endpoints
     #
